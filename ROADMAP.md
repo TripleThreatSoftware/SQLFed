@@ -20,6 +20,10 @@ Contributions toward any of them are welcome; open a Discussion first for the la
   path from local nodes to FedMaster would make batches of more than 10,000 changes more fault-tolerant.
 - **Apostrophes in data.** SQLFed currently strips apostrophes from replicated values as an injection guard.
   Handling them safely would let them replicate unchanged.
+- **Full Unicode for `nvarchar`.** Command text is stored as `varchar` and values pass through
+  `fn_sqlSafe(varchar(max))` without `N'...'` literals, so `nvarchar` characters outside the database's
+  code page arrive as `?`. Storing commands as `nvarchar(max)` and writing `N'...'` literals would carry
+  every character through unchanged. Parameterized SQL (above) would solve it as well.
 - **Automated FedMaster failover.** Failover is built in but started by an operator. A witness could start it
   automatically.
 

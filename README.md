@@ -48,7 +48,7 @@ they run out.
 | Column type | Replicates | Notes |
 |---|---|---|
 | `varchar` | Yes | Any length, including `max`. Apostrophes are removed from values. |
-| `nvarchar` | Yes | Any length, including `max`. Apostrophes are removed. Command text is stored as `varchar`, so characters outside the database's code page arrive as `?`. |
+| `nvarchar` | Yes | Any length, including `max`. Apostrophes are removed. Command text is stored as `varchar`, so characters outside the database's code page arrive as `?` (full Unicode is on the [roadmap](ROADMAP.md)). |
 | `uniqueidentifier` | Yes | Includes the required `syncGUID` column. |
 | `int` | Yes | An IDENTITY column should be named `ukey`. |
 | `bigint` | Yes | |
@@ -82,6 +82,20 @@ order by t.name, c.column_id
   `remoteCommandErrors` (changes that didn't apply), `errorMessages` and `synchronizerLog`.
 - **Redundancy:** every node holds the full data. FedMaster has a standby, reached through the second
   linked server; changing `FederationUse` on FedMaster moves every node to it.
+
+## Adding a node
+
+1. Take a full backup of the federated database from any existing node (FedMaster or another node).
+2. Restore it on the new server. The restore is recorded in the new node's `msdb.dbo.backupset`, and that
+   backup date is where catch-up starts; restoring log backups on top moves it forward.
+3. Run the installer on the new node, pointing it at the primary and standby FedMaster.
+4. Start the Synchronize job. On its first run it sees that nothing has been applied locally, reads the
+   backup date, downloads what FedMaster holds, and applies every change made after that date, in order.
+   It also applies changes made on other nodes before the backup that reached FedMaster after it, so none
+   fall through the gap.
+
+FedMaster keeps changes for `TrimRemoteCommand` hours (12 by default). Start the new node within that
+window of the backup, or raise the setting on FedMaster first.
 
 ## The protocol
 
