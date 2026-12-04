@@ -43,6 +43,12 @@ they run out.
 - **Monitoring:** `pr_monitorSynchPerformance` and `pr_monitorSynchronizer` alert on slow apply times,
   stale nodes and unreachable nodes.
 
+## The protocol
+
+[PROTOCOL.md](PROTOCOL.md) documents the contract every node keeps: row identity, the command format,
+how nodes push, pull and apply, ordering, identity issuance, settings, and what a SQLFed-compatible
+endpoint on another database engine would need to do.
+
 ## Layout
 
 | Path | What it holds |
