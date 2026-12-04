@@ -4,7 +4,7 @@ SQLFed is free to use. Help comes two ways:
 
 - **Community (free):** [GitHub Discussions](https://github.com/TripleThreatSoftware/SQLFed/discussions) for questions and ideas,
   [GitHub Issues](https://github.com/TripleThreatSoftware/SQLFed/issues) for bugs. Answered as people have time.
-- **Paid support from TTS:** [support.triplethreatsoftware.com](https://support.triplethreatsoftware.com/).
+- **Paid support from TTS:** email support@sqlfed.com, or use [support.triplethreatsoftware.com](https://support.triplethreatsoftware.com/).
   Fixed-price implementation, annual support, rescue and review, and project hours.
   See https://www.sqlfed.com/pricing.html
 
