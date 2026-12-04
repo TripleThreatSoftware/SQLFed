@@ -10,9 +10,13 @@
         when the table has an IDENTITY column (so inserts carry the same identity values everywhere)
 
     Every node must start with identical data for the table, including identical syncGUID values,
-    because SQLFed matches rows across nodes by syncGUID. The safe order is:
+    because SQLFed matches rows across nodes by syncGUID.
+    Starting a federation: run this script on FedMaster for each table, then build each new node by
+    restoring FedMaster's databases. The restore carries the triggers and syncGUID values, so nothing needs
+    to run on the new nodes.
+    Adding a table to a running federation:
       1. Run this script on FedMaster (it fills syncGUID for existing rows there).
-      2. Copy the table, or the whole database, from FedMaster to each node (backup and restore is simplest).
+      2. Copy the table, or the whole database, from FedMaster to each node.
       3. Run this script on each node (it finds syncGUID already present and only adds the trigger).
     Use -AllowNewGuids only for an empty table, or if you understand the consequences.
 

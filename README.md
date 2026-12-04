@@ -124,23 +124,32 @@ Nodes in one federation can mix versions and editions.
   first, then run the installer with `-JobAgent FreeAgent`. SQLFed creates its jobs with the standard msdb
   procedures, which SQL Free Agent runs. This pairing is still being validated, so test before production use.
 
-On every node, FedMaster first, from an elevated PowerShell prompt:
+Most federations start from one working server. From an elevated PowerShell prompt:
 
-```powershell
-.\install\Install-SQLFed.ps1 -SqlInstance SQLFED01 -Role FedMaster -FedMaster SQLFED01 -FedMasterSecondary SQLFED02 `
-    -AlertFrom sqlfed@example.com -AlertTo dba@example.com -MailProfile DBA -Nodes SQLFED01,SQLFED02,SQLFED03
-.\install\Install-SQLFed.ps1 -SqlInstance SQLFED02 -Role Node -FedMaster SQLFED01 -FedMasterSecondary SQLFED02 `
-    -AlertFrom sqlfed@example.com -AlertTo dba@example.com -MailProfile DBA -Nodes SQLFED01,SQLFED02,SQLFED03
-```
+1. **Make your running server FedMaster.**
 
-Then federate each table, on FedMaster first, then copy the table to the other nodes and run it there:
+   ```powershell
+   .\install\Install-SQLFed.ps1 -SqlInstance SQLFED01 -Role FedMaster -FedMaster SQLFED01 -FedMasterSecondary SQLFED02 `
+       -AlertFrom sqlfed@example.com -AlertTo dba@example.com -MailProfile DBA -Nodes SQLFED01,SQLFED02,SQLFED03
+   ```
 
-```powershell
-.\install\Add-FederatedTable.ps1 -SqlInstance SQLFED01 -Database Orders -Table orderHeader
-```
+2. **Federate its tables** (adds `syncGUID` where needed, and the SQLFed trigger). To do every table in a database:
 
-Finally, enable the **SQLFed - Synchronize** job on each node. `Get-Help <script> -Full` lists every option;
-add `-WhatIf` to see what a script would do.
+   ```powershell
+   $tables = Invoke-Sqlcmd -ServerInstance SQLFED01 -Database Orders -Query "select name from sys.tables where is_ms_shipped = 0"
+   foreach ($t in $tables) { .\install\Add-FederatedTable.ps1 -SqlInstance SQLFED01 -Database Orders -Table $t.name }
+   ```
+
+3. **Enable the SQLFed - Synchronize job on FedMaster.** Changes are now captured.
+4. **Build each new node:** install SQLFed on an empty server with `-Role Node`, then back up FedMaster's
+   federated databases and restore them on the node under the same names. Triggers and `syncGUID` values come
+   with the restore.
+5. **Enable the node's Synchronize job.** It catches up from the backup date (see [Adding a node](#adding-a-node)).
+   Repeat for the standby and every other node.
+
+To add a table to a running federation later, run `Add-FederatedTable.ps1` on FedMaster first, copy the table
+(with its `syncGUID` values) to each node, then run the script on each node to add the trigger.
+`Get-Help <script> -Full` lists every option; add `-WhatIf` to see what a script would do.
 
 ### Requirements and limits
 
