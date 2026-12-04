@@ -170,5 +170,5 @@ derives substantially from it. See [LICENSE.md](LICENSE.md).
 
 ## Help
 
-Questions go in [Discussions](https://github.com/TripleThreatSoftware/SQLFed/discussions). Paid support from TTS is at
-[support.triplethreatsoftware.com](https://support.triplethreatsoftware.com/); see [SUPPORT.md](SUPPORT.md).
+Questions go in [Discussions](https://github.com/TripleThreatSoftware/SQLFed/discussions). Paid support from TTS is by email at
+support@sqlfed.com; see [SUPPORT.md](SUPPORT.md).
