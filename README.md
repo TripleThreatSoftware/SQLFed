@@ -43,6 +43,16 @@ they run out.
 - **Monitoring:** `pr_monitorSynchPerformance` and `pr_monitorSynchronizer` alert on slow apply times,
   stale nodes and unreachable nodes.
 
+## Things to know
+
+- **Column types:** SQLFed replicates `varchar`, `nvarchar`, `uniqueidentifier`, `int`, `bigint`, `bit`,
+  `decimal` and `datetime` (to the second) columns. Columns of other types aren't replicated yet.
+- **No interface:** SQLFed is entirely T-SQL. You operate it by watching its jobs and querying its tables:
+  `commandSynch` (progress), `remoteCommands` (anything with `isAppliedLocally = 0` is waiting),
+  `remoteCommandErrors` (changes that didn't apply), `errorMessages` and `synchronizerLog`.
+- **Redundancy:** every node holds the full data. FedMaster has a standby, reached through the second
+  linked server; changing `FederationUse` on FedMaster moves every node to it.
+
 ## The protocol
 
 [PROTOCOL.md](PROTOCOL.md) documents the contract every node keeps: row identity, the command format,
