@@ -28,10 +28,11 @@ begin
 	declare @nResult int
 	declare @cMachineIDReady varchar(500)
 	declare @dStartTime dateTime
-	declare @bVerbose bit = 0
+	declare @bVerbose bit
+	set @bVerbose = 0
 	declare @cSecurityZone varchar(5)
-	declare @dStartDate dateTime = getDate()
-
+	declare @dStartDate dateTime
+	set @dStartDate = getDate()
 	--*****************************************************************************************************************
 	--*****************************************************************************************************************
 	-- decide if we are using PRIMARY or SECONDARY FedMaster
@@ -46,7 +47,9 @@ begin
 	--*****************************************************************************************************************
 	--*****************************************************************************************************************
 
-    declare @cCurrentServer varchar(100) = (select @@serverName)
+    declare @cCurrentServer varchar(100)
+
+    set @cCurrentServer = (select @@serverName)
     declare @cCurrentFederationMaster varchar(100)
 
 	set @cCurrentFederationMaster = (select top 1 settingValue from dm_settings where settingName = 'FederationMasterServerName')

@@ -71,8 +71,14 @@ endpoint on another database engine would need to do.
 
 ## Installing
 
+**Supported versions:** SQL Server 2005 and later, on any edition. The scripts avoid newer syntax so they
+install on older and out-of-support versions; production deployments have run SQL Server 2014 and 2019.
+Nodes in one federation can mix versions and editions.
+
 - **SQL Server Web, Standard or Enterprise edition:** jobs run on SQL Server Agent.
-- **SQL Server Express:** jobs will run on [SQL Free Agent](https://www.sqlfreeagent.com). This path is not available yet.
+- **SQL Server Express:** Express has no SQL Server Agent. Install [SQL Free Agent](https://www.sqlfreeagent.com)
+  first, then run the installer with `-JobAgent FreeAgent`. SQLFed creates its jobs with the standard msdb
+  procedures, which SQL Free Agent runs. This pairing is still being validated, so test before production use.
 
 On every node, FedMaster first, from an elevated PowerShell prompt:
 
@@ -94,7 +100,7 @@ add `-WhatIf` to see what a script would do.
 
 ### Requirements and limits
 
-- A job agent on every node (SQL Server Agent, or SQL Free Agent once available).
+- A job agent on every node: SQL Server Agent, or SQL Free Agent on Express.
 - Network access from every node to FedMaster and the standby, for the linked servers.
 - `xp_cmdshell` enabled, for bulk transfers to slow-link nodes.
 - Federated tables need a `syncGUID` column. If a federated table has an IDENTITY column, name it `ukey`:

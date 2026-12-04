@@ -20,8 +20,10 @@ as
 begin
     -- this is designed to run continuously
     declare @bReadOnly bit
-	declare @cAlertFrom varchar(500) = (select top 1 settingValue from dm_settings where settingName = 'AlertFrom')
-	declare @cAlertTo varchar(500) = (select top 1 settingValue from dm_settings where settingName = 'AlertTo')
+	declare @cAlertFrom varchar(500)
+	set @cAlertFrom = (select top 1 settingValue from dm_settings where settingName = 'AlertFrom')
+	declare @cAlertTo varchar(500)
+	set @cAlertTo = (select top 1 settingValue from dm_settings where settingName = 'AlertTo')
     set @bReadOnly = 0
 
     set nocount on

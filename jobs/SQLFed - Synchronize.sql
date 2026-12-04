@@ -52,8 +52,7 @@ BEGIN TRANSACTION
 			@active_start_date=20141020,
 			@active_end_date=99991231,
 			@active_start_time=0,
-			@active_end_time=235959,
-			@schedule_uid=N'291c3597-6c7f-47ac-a57b-38cb511d4317'
+			@active_end_time=235959
 	IF (@@ERROR <> 0 OR @ReturnCode <> 0) GOTO QuitWithRollback
 	EXEC @ReturnCode = msdb.dbo.sp_add_jobserver @job_id = @jobId, @server_name = N'(local)'
 

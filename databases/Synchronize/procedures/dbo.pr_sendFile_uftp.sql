@@ -16,9 +16,10 @@ CREATE procedure [dbo].[pr_sendFile_uftp] (@cTargetFileserver varchar(500), @cFi
 as
 begin
 	declare @cSQLString nvarchar(4000)
-	declare @nCounter int =1
-	declare @bFailed bit =0
-
+	declare @nCounter int
+	set @nCounter = 1
+	declare @bFailed bit
+	set @bFailed = 0
 	insert into synchronizerLog (logMessage) values ('pr_sendFile_uftp called for ' + @cTargetFileserver + ' / ' + @cFileName)
 
 	create table #uftpoutput (widestring varchar(max))

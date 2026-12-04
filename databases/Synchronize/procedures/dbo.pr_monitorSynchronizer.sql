@@ -14,8 +14,10 @@ as
 begin
 
 	declare @nRowCount int
-	declare @cAlertFrom varchar(500) = (select top 1 settingValue from dm_settings where settingName = 'AlertFrom')
-	declare @cAlertTo varchar(500) = (select top 1 settingValue from dm_settings where settingName = 'AlertTo')
+	declare @cAlertFrom varchar(500)
+	set @cAlertFrom = (select top 1 settingValue from dm_settings where settingName = 'AlertFrom')
+	declare @cAlertTo varchar(500)
+	set @cAlertTo = (select top 1 settingValue from dm_settings where settingName = 'AlertTo')
 	declare @cSubject varchar(500)
 	declare @cNodeName varchar(200)
 	declare @cSQLString nvarchar(4000)
@@ -39,7 +41,7 @@ begin
 	--*****************************************************************************************************************************************
 	--*****************************************************************************************************************************************
 	-- we set these here so they are uniform for each query
-	set @dStartDate = convert(date, dateAdd(day, -3, getDate()))
+	set @dStartDate = dateadd(day, datediff(day, 0, dateAdd(day, -3, getDate())), 0)
 	set @dEndDate = dateAdd(hour, -1, getDate())
 
 	--*****************************************************************************************************************************************

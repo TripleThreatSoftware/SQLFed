@@ -63,9 +63,10 @@ begin
 
 	if exists (select top 1 fieldName from @fields where fieldName = 'syncGUID')
 	begin
-		declare @nNumInserted bit = 0
-		declare @nNumDeleted bit = 0
-
+		declare @nNumInserted bit
+		set @nNumInserted = 0
+		declare @nNumDeleted bit
+		set @nNumDeleted = 0
 		set @nNumInserted = (select count(*) from #inserted)
 		set @nNumDeleted = (select count(*) from #deleted)
 		--if exists (select top 1 ukey from #inserted)

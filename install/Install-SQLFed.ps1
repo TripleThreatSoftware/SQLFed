@@ -14,9 +14,11 @@
 
     Then federate tables with Add-FederatedTable.ps1.
 
-    Two install paths are planned:
-      SQL Server Web, Standard or Enterprise edition: jobs run on SQL Server Agent (this script)
-      SQL Server Express: jobs will run on SQL Free Agent (not available yet)
+    Supports SQL Server 2005 and later. Two ways to run SQLFed's jobs:
+      SQL Server Web, Standard or Enterprise edition: SQL Server Agent (-JobAgent SqlAgent, the default)
+      SQL Server Express: SQL Free Agent (https://www.sqlfreeagent.com). Install SQL Free Agent first,
+        then run this script with -JobAgent FreeAgent. Jobs are created with the standard msdb
+        procedures, which SQL Free Agent runs.
 
 .EXAMPLE
     # FedMaster
@@ -117,15 +119,20 @@ function Quote([string]$s) { "'" + ($s -replace "'", "''") + "'" }
 
 # ---------------------------------------------------------------- 1. checks
 Write-Step "Checking $SqlInstance"
-if ($JobAgent -eq 'FreeAgent') { throw "The SQL Server Express path (SQL Free Agent) is not available yet. See https://www.sqlfreeagent.com for news." }
 $info = (Invoke-Sql @'
-select cast(serverproperty('ProductMajorVersion') as int) major, cast(serverproperty('EngineEdition') as int) engine,
+select cast(parsename(cast(serverproperty('ProductVersion') as nvarchar(128)), 4) as int) major, cast(serverproperty('EngineEdition') as int) engine,
        cast(serverproperty('Edition') as nvarchar(200)) edition, @@servername servername
 '@).Rows[0]
 Write-Host "SQL Server $($info.major) $($info.edition) ($($info.servername))"
-if ($info.engine -eq 4) { throw "This is SQL Server Express, which has no SQL Agent. Express nodes will be supported through SQL Free Agent (-JobAgent FreeAgent), which is not available yet." }
-$agent = Invoke-Sql "select status_desc from sys.dm_server_services where servicename like 'SQL Server Agent%'"
-if ($agent.Rows.Count -and $agent.Rows[0].status_desc -ne 'Running') { throw "SQL Server Agent is not running on $SqlInstance." }
+if ($info.major -lt 9) { throw "SQL Server $($info.major) is not supported. SQLFed needs SQL Server 2005 (version 9) or later." }
+if ($info.engine -eq 4 -and $JobAgent -ne 'FreeAgent') { throw "This is SQL Server Express, which has no SQL Server Agent. Install SQL Free Agent (https://www.sqlfreeagent.com) first, then re-run with -JobAgent FreeAgent." }
+if ($JobAgent -eq 'SqlAgent') {
+    # sys.dm_server_services exists from SQL Server 2008 R2 SP1; on older versions the check is skipped.
+    $agent = Invoke-Sql "if object_id('sys.dm_server_services') is not null exec ('select status_desc from sys.dm_server_services where servicename like ''SQL Server Agent%''') else select cast(null as nvarchar(60)) as status_desc"
+    if ($agent.Rows.Count -and $agent.Rows[0].status_desc -and $agent.Rows[0].status_desc -ne 'Running') { throw "SQL Server Agent is not running on $SqlInstance." }
+} else {
+    Write-Warning "Using SQL Free Agent. SQLFed creates its jobs with the standard msdb procedures, which SQL Free Agent runs; this pairing is still being validated, so test before production use."
+}
 if ($Role -eq 'FedMaster' -and ($info.servername -split '\\')[0] -ne ($FedMaster -split '\\')[0] -and $info.servername -ne $FedMaster) {
     Write-Warning "Installing with -Role FedMaster, but this server ($($info.servername)) is not the -FedMaster server ($FedMaster)."
 }
@@ -155,9 +162,10 @@ if ($PSCmdlet.ShouldProcess($Db, 'Create database and objects')) {
         Invoke-Sql "ALTER DATABASE [$Db] SET RECOVERY SIMPLE" | Out-Null
     } else {
         Invoke-Sql -Database $Db @'
-declare @s nvarchar(max) = N''
-select @s += N'drop trigger ' + quotename(schema_name(o.schema_id)) + '.' + quotename(o.name) + ';' from sys.objects o where o.type = 'TR' and o.parent_object_id <> 0
-select @s += N'drop ' + case type when 'P' then 'procedure' when 'V' then 'view' when 'U' then 'table' else 'function' end + ' ' + quotename(schema_name(schema_id)) + '.' + quotename(name) + ';'
+declare @s nvarchar(max)
+set @s = N''
+select @s = @s + N'drop trigger ' + quotename(schema_name(o.schema_id)) + '.' + quotename(o.name) + ';' from sys.objects o where o.type = 'TR' and o.parent_object_id <> 0
+select @s = @s + N'drop ' + case type when 'P' then 'procedure' when 'V' then 'view' when 'U' then 'table' else 'function' end + ' ' + quotename(schema_name(schema_id)) + '.' + quotename(name) + ';'
     from sys.objects where type in ('P','V','FN','IF','TF','U') and is_ms_shipped = 0
 exec (@s)
 '@ | Out-Null
@@ -196,9 +204,10 @@ if exists (select 1 from sys.servers where name = $(Quote $ls)) exec sp_dropserv
 exec sp_addlinkedserver @server = $(Quote $ls), @srvproduct = N'', @provider = $(Quote $provider), @datasrc = $(Quote $targets[$ls])
 exec sp_serveroption $(Quote $ls), 'rpc', 'true'
 exec sp_serveroption $(Quote $ls), 'rpc out', 'true'
-exec sp_serveroption $(Quote $ls), 'remote proc transaction promotion', 'false'
 $login
 "@ | Out-Null
+    # 'remote proc transaction promotion' exists from SQL Server 2008; skip it on older versions.
+    try { Invoke-Sql "exec sp_serveroption $(Quote $ls), 'remote proc transaction promotion', 'false'" | Out-Null } catch { Write-Verbose "Skipped remote proc transaction promotion on $ls" }
     Write-Host "  $ls -> $($targets[$ls])"
 }
 if (-not $FedMasterSecondary) { Write-Warning "No -FedMasterSecondary given: FEDERATIONMASTER2.PRO points at the primary FedMaster." }
@@ -228,8 +237,9 @@ if ($PSCmdlet.ShouldProcess("$Db.dbo.dm_settings", 'Write settings')) {
 
 # ---------------------------------------------------------------- 6. email and node list
 if ($MailProfile -and $PSCmdlet.ShouldProcess('pr_sendEmail', "Send through Database Mail profile $MailProfile")) {
+    Invoke-Sql -Database $Db "if object_id('dbo.pr_sendEmail') is not null drop procedure dbo.pr_sendEmail" | Out-Null
     Invoke-Sql -Database $Db @"
-CREATE OR ALTER procedure [dbo].[pr_sendEmail] (@cFrom varchar(500), @cTo varchar(500), @cSubject varchar(500), @cBody varchar(8000))
+CREATE procedure [dbo].[pr_sendEmail] (@cFrom varchar(500), @cTo varchar(500), @cSubject varchar(500), @cBody varchar(8000))
 as
 begin
 	-- Generated by Install-SQLFed.ps1: sends SQLFed alerts through Database Mail
@@ -239,14 +249,15 @@ end
 "@ | Out-Null
 }
 if ($Nodes -and $PSCmdlet.ShouldProcess('fn_returnSynchronizedNodes', "Return $($Nodes.Count) nodes")) {
-    $values = ($Nodes | ForEach-Object { "($(Quote $_))" }) -join ', '
+    $values = ($Nodes | ForEach-Object { "select $(Quote $_)" }) -join ' union all '
+    Invoke-Sql -Database $Db "if object_id('dbo.fn_returnSynchronizedNodes') is not null drop function dbo.fn_returnSynchronizedNodes" | Out-Null
     Invoke-Sql -Database $Db @"
-CREATE OR ALTER function [dbo].[fn_returnSynchronizedNodes](@cDataCenters varchar(500) = 'All')
+CREATE function [dbo].[fn_returnSynchronizedNodes](@cDataCenters varchar(500) = 'All')
 RETURNS @nodes TABLE (ukey int identity, nodeName varchar(200))
 as
 begin
 	-- Generated by Install-SQLFed.ps1. Re-run it with -Nodes, or edit this list, when nodes change.
-	insert into @nodes (nodeName) values $values
+	insert into @nodes (nodeName) $values
 	return
 end
 "@ | Out-Null
