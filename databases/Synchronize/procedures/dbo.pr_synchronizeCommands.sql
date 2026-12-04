@@ -151,7 +151,7 @@ begin
 	--*****************************************************************************************************************
 
 	if not exists (select top 1 settingValue from dm_settings where settingName = 'Max Upload Minutes')
-		insert into dm_settings (settingName, settingValue) values ('Max Upload Minutes', '10000')
+		insert into dm_settings (settingName, settingValue) values ('Max Upload Minutes', '90')
 
 	set @nMaxUploadMinutes = (select top 1 settingValue from dm_settings where settingName = 'Max Upload Minutes')
 	if isnull(@nMaxUploadMinutes, 0) = 0

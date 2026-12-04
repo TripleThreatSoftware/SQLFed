@@ -95,8 +95,8 @@ Names are always `<database>.dbo.<table>`; columns are bracketed.
 
 | Column types | Encoded as |
 |---|---|
-| `varchar`, `nvarchar`, `uniqueidentifier` | Quoted string; **apostrophes are removed** (`fn_sqlSafe`) |
-| `int`, `bigint`, `bit`, `decimal` | Unquoted, via `CONVERT(varchar(20), ...)` |
+| `varchar`, `nvarchar`, `uniqueidentifier` | Quoted string; **apostrophes are removed** (`fn_sqlSafe`). Command text is `varchar`, so `nvarchar` characters outside the code page become `?` |
+| `int`, `bigint`, `bit`, `decimal` | Unquoted, via `CONVERT(varchar(20), ...)` (so at most 20 characters) |
 | `datetime` | Quoted, style 120: `'yyyy-mm-dd hh:mi:ss'` (whole seconds) |
 | Any value that is NULL | `null` |
 | Any other type | **Not replicated** in version 1 |
@@ -119,8 +119,8 @@ Guards before pushing:
 - **Command Threshold** (default 10,000): if the node has produced more new commands than this at
   once, it stops itself, on the assumption they're a mistake.
 - **Max Upload Minutes**: if the commands waiting to be pushed span more minutes than this (and there
-  are more than 10), the node stops rather than let old changes overwrite newer ones. The installer
-  sets 30; raise it for nodes expected to work offline for long periods.
+  are more than 10), the node stops rather than let old changes overwrite newer ones. The default
+  is 90; raise it for nodes expected to work offline for long periods.
 - **Gap detection**: if the expected run of `ukey` values isn't all present, the node waits briefly,
   then alerts.
 
@@ -187,7 +187,7 @@ Settings live in `Synchronize.dbo.dm_settings` as name/value pairs:
 | `FederationMasterServerName` | Server currently holding the FedMaster role |
 | `FederationUse` | `Primary` or `Secondary`: which FedMaster every node talks to |
 | `Command Threshold` | See section 4 (default 10,000) |
-| `Max Upload Minutes` | See section 4 (installer sets 30; the job falls back to 10,000 if unset) |
+| `Max Upload Minutes` | See section 4 (default 90) |
 | `Is Slow Pipe` | This node may receive backlogs as bulk files |
 | `Security Zone` | The zone this node operates in, such as US or EU |
 | `TrimCommand`, `TrimRemoteCommand` | Hours of history to keep (default 12) |

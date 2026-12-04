@@ -7,7 +7,7 @@
 -- role. FederationUse: whether to talk to the Primary or Secondary FedMaster (every node must use
 -- the same one). Is Slow Pipe: this node is far from FedMaster and may receive large batches as
 -- bulk files. Max Upload Minutes: age of un-uploaded commands that makes the job stop itself, so
--- stale changes can't overwrite newer ones (default 30). Security Zone: the zone this node operates
+-- stale changes can't overwrite newer ones (default 90). Security Zone: the zone this node operates
 -- in, such as US or EU. Verbose Logging: write detailed logging to synchronizerLog. TrimCommand /
 -- TrimRemoteCommand: hours of COMMANDS and REMOTECOMMANDS to keep (default 12). AlertFrom /
 -- AlertTo: addresses for SQLFed alerts.

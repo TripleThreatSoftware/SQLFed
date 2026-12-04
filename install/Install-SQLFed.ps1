@@ -223,7 +223,7 @@ if ($PSCmdlet.ShouldProcess("$Db.dbo.dm_settings", 'Write settings')) {
         'AlertTo'                    = $AlertTo
         'Is Slow Pipe'               = [int][bool]$SlowPipe
         'Command Threshold'          = 10000
-        'Max Upload Minutes'         = 30
+        'Max Upload Minutes'         = 90
         'Verbose Logging'            = 0
         'TrimCommand'                = 12
         'TrimRemoteCommand'          = 12

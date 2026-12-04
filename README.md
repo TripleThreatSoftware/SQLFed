@@ -36,17 +36,47 @@ they run out.
 - **Command Threshold:** the job stops itself if a node produces more than 10,000 local commands at once,
   on the assumption that's a mistake.
 - **Max Upload Minutes:** a node that has been offline stops rather than upload changes more than
-  30 minutes old, which could overwrite newer ones.
+  90 minutes old (the default), which could overwrite newer ones. Raise it for nodes that work offline longer.
 - **Gap and fault detection:** missing command keys, connection faults, FedMaster role changes and
   loops are detected and alerted on, with retries.
 - **Slow links:** nodes far from FedMaster can receive large backlogs as bulk (BCP) files.
 - **Monitoring:** `pr_monitorSynchPerformance` and `pr_monitorSynchronizer` alert on slow apply times,
   stale nodes and unreachable nodes.
 
+## Supported column types
+
+| Column type | Replicates | Notes |
+|---|---|---|
+| `varchar` | Yes | Any length, including `max`. Apostrophes are removed from values. |
+| `nvarchar` | Yes | Any length, including `max`. Apostrophes are removed. Command text is stored as `varchar`, so characters outside the database's code page arrive as `?`. |
+| `uniqueidentifier` | Yes | Includes the required `syncGUID` column. |
+| `int` | Yes | An IDENTITY column should be named `ukey`. |
+| `bigint` | Yes | |
+| `bit` | Yes | |
+| `decimal` | Yes | Up to 20 characters as written, sign and decimal point included. |
+| `datetime` | Yes | To the second; milliseconds are dropped. |
+| Anything else | No | `char`, `nchar`, `tinyint`, `smallint`, `numeric`, `money`, `float`, `real`, `date`, `time`, `datetime2`, `smalldatetime`, `datetimeoffset`, `text`, `ntext`, binary types, `xml`, spatial types, `sql_variant`, user-defined types. |
+
+A column that isn't replicated is left out of the generated statements. On an INSERT, other nodes get
+the column's default or NULL; on an UPDATE, they keep the value they had. If the column is NOT NULL
+with no default, the INSERT fails on other nodes and is logged in `remoteCommandErrors`. The usual fix is
+a type change before federating (`char` to `varchar`, `smallint` to `int`, `money` to `decimal`,
+`datetime2` to `datetime`, `text` to `varchar(max)`).
+
+To list the columns in a database that won't replicate:
+
+```sql
+select t.name as tableName, c.name as columnName, ty.name as columnType
+from sys.columns c
+join sys.tables t on t.object_id = c.object_id
+join sys.types ty on ty.user_type_id = c.user_type_id
+where ty.name not in ('varchar', 'nvarchar', 'uniqueidentifier', 'int', 'bigint', 'bit', 'decimal', 'datetime')
+order by t.name, c.column_id
+```
+
 ## Things to know
 
-- **Column types:** SQLFed replicates `varchar`, `nvarchar`, `uniqueidentifier`, `int`, `bigint`, `bit`,
-  `decimal` and `datetime` (to the second) columns. Columns of other types aren't replicated yet.
+- **Column types:** eight types replicate; see [Supported column types](#supported-column-types).
 - **No interface:** SQLFed is entirely T-SQL. You operate it by watching its jobs and querying its tables:
   `commandSynch` (progress), `remoteCommands` (anything with `isAppliedLocally = 0` is waiting),
   `remoteCommandErrors` (changes that didn't apply), `errorMessages` and `synchronizerLog`.
